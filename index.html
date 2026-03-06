@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hähnchenwagen Kalkulator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f0eb;
+      --surface: #ffffff;
+      --surface2: #fdf6ee;
+      --border: #e0d5c5;
+      --accent: #c0392b;
+      --accent-hover: #a93226;
+      --accent-light: #fdecea;
+      --green: #27ae60;
+      --green-light: #eafaf1;
+      --orange: #e67e22;
+      --orange-light: #fef5ec;
+      --text: #2c2c2c;
+      --text-muted: #7f8c8d;
+      --shadow: 0 2px 8px rgba(0,0,0,0.08);
+      --shadow-md: 0 4px 16px rgba(0,0,0,0.12);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--accent);
+      color: #fff;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    header h1 span { font-size: 1.8rem; }
+    header p { font-size: 0.85rem; opacity: 0.85; }
+
+    /* ── Layout ── */
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 10px 18px; border-radius: var(--radius-sm);
+      font-size: 0.9rem; font-weight: 600; cursor: pointer;
+      border: none; transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: var(--shadow); }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger { background: #fff; color: var(--accent); border: 1.5px solid var(--accent); }
+    .btn-danger:hover { background: var(--accent); color: #fff; }
+    .btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+
+    /* ── Top toolbar ── */
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    .toolbar-left { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* ── Tab nav ── */
+    .tabs { display: flex; gap: 4px; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 4px; }
+    .tab {
+      padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; border: none; background: transparent; color: var(--text-muted);
+      transition: all 0.15s;
+    }
+    .tab.active { background: var(--accent); color: #fff; }
+    .tab:hover:not(.active) { background: var(--bg); color: var(--text); }
+
+    /* ── Stand card ── */
+    .stand-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .stand-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px;
+      background: var(--surface2);
+      border-bottom: 1.5px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .stand-header-left { display: flex; align-items: center; gap: 12px; }
+    .stand-number {
+      width: 32px; height: 32px;
+      background: var(--accent); color: #fff;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.9rem; flex-shrink: 0;
+    }
+    .stand-name-input {
+      border: none; background: transparent; font-size: 1rem; font-weight: 700;
+      color: var(--text); outline: none; width: 220px;
+      cursor: text;
+    }
+    .stand-name-input:focus { border-bottom: 2px solid var(--accent); }
+    .stand-summary-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      padding: 4px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 600;
+    }
+    .chip-green { background: var(--green-light); color: var(--green); }
+    .chip-red { background: var(--accent-light); color: var(--accent); }
+    .chip-orange { background: var(--orange-light); color: var(--orange); }
+    .chip-gray { background: var(--bg); color: var(--text-muted); }
+    .stand-toggle { font-size: 1.1rem; color: var(--text-muted); transition: transform 0.2s; }
+    .stand-toggle.open { transform: rotate(180deg); }
+
+    /* ── Stand body ── */
+    .stand-body { padding: 20px; display: none; }
+    .stand-body.open { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+    @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .section-title {
+      font-size: 0.8rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .section-title::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    /* ── Form fields ── */
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; }
+    .field-row { display: flex; align-items: center; gap: 6px; }
+    .field input[type="number"], .field input[type="text"], .field select {
+      width: 100%; padding: 9px 12px; border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm); font-size: 0.92rem; color: var(--text);
+      background: var(--surface); outline: none; transition: border-color 0.15s;
+    }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .field .unit { font-size: 0.82rem; color: var(--text-muted); white-space: nowrap; }
+    .field-with-unit { display: flex; align-items: center; }
+    .field-with-unit input { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    .field-with-unit .unit-badge {
+      padding: 9px 10px; background: var(--bg); border: 1.5px solid var(--border);
+      border-left: none; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: 0.82rem; color: var(--text-muted); white-space: nowrap;
+    }
+
+    .section-box {
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    /* ── Result panel inside stand ── */
+    .result-panel {
+      background: var(--text);
+      color: #fff;
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      margin-top: 16px;
+    }
+    .result-panel .result-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+    .result-item { }
+    .result-item .label { font-size: 0.75rem; opacity: 0.65; margin-bottom: 2px; }
+    .result-item .value { font-size: 1.1rem; font-weight: 700; }
+    .result-item .value.green { color: #5dde8a; }
+    .result-item .value.red { color: #ff7f72; }
+    .result-item .value.orange { color: #ffb74d; }
+    .result-divider { border: none; border-top: 1px solid rgba(255,255,255,0.15); margin: 12px 0; }
+
+    /* ── Gesamtübersicht ── */
+    .summary-section { display: none; }
+    .summary-section.active { display: block; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-card .kpi-label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+    .kpi-card .kpi-value { font-size: 1.8rem; font-weight: 800; }
+    .kpi-card .kpi-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+    .kpi-card.green { border-left: 4px solid var(--green); }
+    .kpi-card.green .kpi-value { color: var(--green); }
+    .kpi-card.red { border-left: 4px solid var(--accent); }
+    .kpi-card.red .kpi-value { color: var(--accent); }
+    .kpi-card.orange { border-left: 4px solid var(--orange); }
+    .kpi-card.orange .kpi-value { color: var(--orange); }
+    .kpi-card.blue { border-left: 4px solid #2980b9; }
+    .kpi-card.blue .kpi-value { color: #2980b9; }
+
+    /* ── Table ── */
+    .table-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .table-card h3 {
+      padding: 14px 20px;
+      background: var(--surface2);
+      border-bottom: 1.5px solid var(--border);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      background: var(--bg); padding: 10px 16px;
+      text-align: left; font-size: 0.78rem; font-weight: 700;
+      color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    td { padding: 10px 16px; font-size: 0.88rem; border-top: 1px solid var(--border); }
+    tr:hover td { background: var(--surface2); }
+    td.right, th.right { text-align: right; }
+    td.bold { font-weight: 700; }
+    .positive { color: var(--green); font-weight: 700; }
+    .negative { color: var(--accent); font-weight: 700; }
+    tfoot td { background: var(--bg); font-weight: 700; border-top: 2px solid var(--border); }
+
+    /* ── Gewinnbalkn ── */
+    .margin-bar-wrap { margin-top: 8px; }
+    .margin-bar {
+      height: 8px; border-radius: 4px; background: var(--border);
+      overflow: hidden; margin-bottom: 4px;
+    }
+    .margin-bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+    .bar-green { background: var(--green); }
+    .bar-red { background: var(--accent); }
+    .bar-orange { background: var(--orange); }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center; padding: 60px 24px; color: var(--text-muted);
+    }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty-state p { font-size: 0.95rem; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--text); color: #fff;
+      padding: 12px 20px; border-radius: var(--radius-sm);
+      font-size: 0.88rem; font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0; transform: translateY(10px);
+      transition: all 0.2s; z-index: 999; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ── Breakeven info ── */
+    .be-card {
+      background: linear-gradient(135deg, #2c2c2c 0%, #3a3a3a 100%);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-md);
+    }
+    .be-card h3 { font-size: 0.85rem; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+    .be-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+    .be-item .be-label { font-size: 0.75rem; opacity: 0.6; }
+    .be-item .be-value { font-size: 1.3rem; font-weight: 800; color: #ffb74d; }
+
+    .hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; font-style: italic; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1><span>🍗</span> Hähnchenwagen Kalkulator</h1>
+    <p>Kosten · Gewinne · Nebenkosten für mobile Verkaufsstände</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <button class="btn btn-secondary btn-sm" onclick="exportJSON()">💾 Exportieren</button>
+    <button class="btn btn-secondary btn-sm" onclick="document.getElementById('importFile').click()">📂 Importieren</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)" />
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <button class="btn btn-primary" onclick="addStand()">+ Stand hinzufügen</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="tab-stands" onclick="showTab('stands')">🍗 Stände</button>
+      <button class="tab" id="tab-summary" onclick="showTab('summary')">📊 Gesamtübersicht</button>
+    </div>
+  </div>
+
+  <!-- Stände-Tab -->
+  <div id="section-stands">
+    <div id="stands-container"></div>
+    <div id="empty-state" class="empty-state" style="display:none">
+      <div class="icon">🍗</div>
+      <p>Noch kein Stand angelegt.<br>Klicke auf <strong>+ Stand hinzufügen</strong> um zu beginnen.</p>
+    </div>
+  </div>
+
+  <!-- Gesamtübersicht-Tab -->
+  <div id="section-summary" style="display:none">
+    <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="be-card" id="be-card"></div>
+    <div class="table-card">
+      <h3>📋 Standübersicht</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Stand</th>
+            <th class="right">Hähnchen</th>
+            <th class="right">Umsatz</th>
+            <th class="right">Var. Kosten</th>
+            <th class="right">Fixkosten</th>
+            <th class="right">Gesamt­kosten</th>
+            <th class="right">Gewinn</th>
+            <th class="right">Marge</th>
+          </tr>
+        </thead>
+        <tbody id="summary-table-body"></tbody>
+        <tfoot id="summary-table-foot"></tfoot>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ──────────────────────────────────────────────
+//  State
+// ──────────────────────────────────────────────
+let stands = [];
+let nextId = 1;
+
+function defaultStand(id) {
+  return {
+    id,
+    name: `Stand ${id}`,
+    open: true,
+    // Verkauf
+    anzahlHahnchen: 100,
+    verkaufspreisHalb: 6.5,
+    // Variable Kosten (pro ganzem Hähnchen)
+    einkaufspreisHahnchen: 2.80,
+    wuerzmittel: 0.20,
+    verpackung: 0.15,
+    // Energiekosten (pro Veranstaltung)
+    holzkohleGas: 15,
+    // Fixkosten / Nebenkosten (pro Veranstaltung)
+    standmiete: 50,
+    genehmigung: 20,
+    transport: 30,
+    personal: 80,
+    versicherung: 15,
+    sonstigeFixkosten: 0,
+    // Anmerkung
+    anmerkung: '',
+    // Arbeitsstunden für Stundenlohnberechnung
+    arbeitsstunden: 8,
+  };
+}
+
+// ──────────────────────────────────────────────
+//  Calc
+// ──────────────────────────────────────────────
+function calcStand(s) {
+  const anzahlGanz = s.anzahlHahnchen; // ganze Hähnchen eingekauft
+  const anzahlHalb = anzahlGanz * 2;   // ergibt halbe Hähnchen zum Verkauf
+  const verkaufspreisHalb = parseFloat(s.verkaufspreisHalb) || 0;
+
+  // Umsatz
+  const umsatz = anzahlHalb * verkaufspreisHalb;
+
+  // Variable Kosten je ganzem Hähnchen
+  const varKostenProHahnchen =
+    parseFloat(s.einkaufspreisHahnchen || 0) +
+    parseFloat(s.wuerzmittel || 0) +
+    parseFloat(s.verpackung || 0) * 2; // Verpackung je halbes Hähnchen → ×2
+
+  const varKostenGesamt = varKostenProHahnchen * anzahlGanz + parseFloat(s.holzkohleGas || 0);
+
+  // Fixkosten / Nebenkosten
+  const fixkosten =
+    parseFloat(s.standmiete || 0) +
+    parseFloat(s.genehmigung || 0) +
+    parseFloat(s.transport || 0) +
+    parseFloat(s.personal || 0) +
+    parseFloat(s.versicherung || 0) +
+    parseFloat(s.sonstigeFixkosten || 0);
+
+  const gesamtkosten = varKostenGesamt + fixkosten;
+  const gewinn = umsatz - gesamtkosten;
+  const marge = umsatz > 0 ? (gewinn / umsatz) * 100 : 0;
+
+  // Breakeven (halbe Hähnchen)
+  const deckungsbeitragProHalb = verkaufspreisHalb - (varKostenProHahnchen / 2);
+  const breakevenHalb = deckungsbeitragProHalb > 0 ? Math.ceil(fixkosten / deckungsbeitragProHalb) : Infinity;
+  const breakevenGanz = Math.ceil(breakevenHalb / 2);
+
+  // Stundenlohn bei Gewinn
+  const stunden = parseFloat(s.arbeitsstunden || 1) || 1;
+  const stundenlohn = gewinn / stunden;
+
+  return {
+    umsatz, varKostenGesamt, fixkosten, gesamtkosten,
+    gewinn, marge, anzahlHalb, anzahlGanz,
+    breakevenHalb, breakevenGanz,
+    deckungsbeitragProHalb, stundenlohn,
+    varKostenProHahnchen,
+  };
+}
+
+// ──────────────────────────────────────────────
+//  Formatting
+// ──────────────────────────────────────────────
+const fmt = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+const fmtN = (n, d = 2) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+
+// ──────────────────────────────────────────────
+//  Render stands
+// ──────────────────────────────────────────────
+function renderAll() {
+  const container = document.getElementById('stands-container');
+  const emptyState = document.getElementById('empty-state');
+
+  if (stands.length === 0) {
+    container.innerHTML = '';
+    emptyState.style.display = 'block';
+    updateSummary();
+    return;
+  }
+  emptyState.style.display = 'none';
+
+  // Re-render each stand
+  stands.forEach((s, idx) => {
+    const existingEl = document.getElementById(`stand-${s.id}`);
+    const html = buildStandHTML(s, idx);
+    if (existingEl) {
+      existingEl.outerHTML = html;
+    } else {
+      container.insertAdjacentHTML('beforeend', html);
+    }
+  });
+
+  // Remove deleted stands from DOM
+  const domCards = container.querySelectorAll('.stand-card');
+  domCards.forEach(el => {
+    const idStr = el.id.replace('stand-', '');
+    if (!stands.find(s => s.id == idStr)) el.remove();
+  });
+
+  updateSummary();
+}
+
+function buildStandHTML(s, idx) {
+  const c = calcStand(s);
+  const openClass = s.open ? 'open' : '';
+  const toggleChar = s.open ? '▲' : '▼';
+  const marginColor = c.marge >= 20 ? 'green' : c.marge >= 0 ? 'orange' : 'red';
+
+  return `
+<div class="stand-card" id="stand-${s.id}">
+  <div class="stand-header" onclick="toggleStand(${s.id})">
+    <div class="stand-header-left">
+      <div class="stand-number">${idx + 1}</div>
+      <input class="stand-name-input" type="text" value="${escHtml(s.name)}"
+        onclick="event.stopPropagation()"
+        onchange="updateField(${s.id}, 'name', this.value)"
+        title="Name bearbeiten" />
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div class="stand-summary-chips">
+        <span class="chip chip-gray">🍗 ${c.anzahlHalb} halbe</span>
+        <span class="chip chip-orange">${fmt(c.umsatz)} Umsatz</span>
+        <span class="chip ${c.gewinn >= 0 ? 'chip-green' : 'chip-red'}">${fmt(c.gewinn)} Gewinn</span>
+        <span class="chip ${c.marge >= 0 ? 'chip-green' : 'chip-red'}">${fmtN(c.marge, 1)} % Marge</span>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); removeStand(${s.id})">✕</button>
+      <div class="stand-toggle ${openClass}">${toggleChar}</div>
+    </div>
+  </div>
+
+  <div class="stand-body ${openClass}" id="stand-body-${s.id}">
+    <div class="grid-2">
+
+      <!-- Linke Spalte -->
+      <div>
+        <div class="section-title">🛒 Verkauf</div>
+        <div class="section-box">
+          <div class="field">
+            <label>Anzahl eingekaufter ganzer Hähnchen</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" value="${s.anzahlHahnchen}"
+                onchange="updateField(${s.id}, 'anzahlHahnchen', +this.value)" />
+              <span class="unit-badge">Stück → ${s.anzahlHahnchen * 2} halbe</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Verkaufspreis pro halbes Hähnchen</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="0.10" value="${s.verkaufspreisHalb}"
+                onchange="updateField(${s.id}, 'verkaufspreisHalb', +this.value)" />
+              <span class="unit-badge">€</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Arbeitsstunden (für Stundenlohn)</label>
+            <div class="field-with-unit">
+              <input type="number" min="0.5" step="0.5" value="${s.arbeitsstunden}"
+                onchange="updateField(${s.id}, 'arbeitsstunden', +this.value)" />
+              <span class="unit-badge">Std.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title">🔥 Variable Kosten (je Hähnchen)</div>
+        <div class="section-box">
+          <div class="field">
+            <label>Einkaufspreis ganzes Hähnchen</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="0.05" value="${s.einkaufspreisHahnchen}"
+                onchange="updateField(${s.id}, 'einkaufspreisHahnchen', +this.value)" />
+              <span class="unit-badge">€/Stück</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Würzmittel / Marinade</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="0.05" value="${s.wuerzmittel}"
+                onchange="updateField(${s.id}, 'wuerzmittel', +this.value)" />
+              <span class="unit-badge">€/Hähnchen</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Verpackung (je halbes Hähnchen)</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="0.01" value="${s.verpackung}"
+                onchange="updateField(${s.id}, 'verpackung', +this.value)" />
+              <span class="unit-badge">€/Stück</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Holzkohle / Gas (pro Veranstaltung)</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="1" value="${s.holzkohleGas}"
+                onchange="updateField(${s.id}, 'holzkohleGas', +this.value)" />
+              <span class="unit-badge">€ gesamt</span>
+            </div>
+          </div>
+          <div class="hint">Variable Kosten gesamt: ${fmt(c.varKostenGesamt)} | je ganzem Hähnchen: ${fmt(c.varKostenProHahnchen + (s.holzkohleGas / (s.anzahlHahnchen || 1)))}</div>
+        </div>
+      </div>
+
+      <!-- Rechte Spalte -->
+      <div>
+        <div class="section-title">🏢 Fixkosten / Nebenkosten</div>
+        <div class="section-box">
+          <div class="field">
+            <label>Standmiete / Platzgebühr</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="5" value="${s.standmiete}"
+                onchange="updateField(${s.id}, 'standmiete', +this.value)" />
+              <span class="unit-badge">€</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Genehmigungen / Lizenzen</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="5" value="${s.genehmigung}"
+                onchange="updateField(${s.id}, 'genehmigung', +this.value)" />
+              <span class="unit-badge">€</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Transport / Fahrtkosten</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="5" value="${s.transport}"
+                onchange="updateField(${s.id}, 'transport', +this.value)" />
+              <span class="unit-badge">€</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Personal / Lohnkosten</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="5" value="${s.personal}"
+                onchange="updateField(${s.id}, 'personal', +this.value)" />
+              <span class="unit-badge">€</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Versicherung</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="5" value="${s.versicherung}"
+                onchange="updateField(${s.id}, 'versicherung', +this.value)" />
+              <span class="unit-badge">€</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Sonstige Nebenkosten</label>
+            <div class="field-with-unit">
+              <input type="number" min="0" step="5" value="${s.sonstigeFixkosten}"
+                onchange="updateField(${s.id}, 'sonstigeFixkosten', +this.value)" />
+              <span class="unit-badge">€</span>
+            </div>
+          </div>
+          <div class="hint">Fixkosten gesamt: ${fmt(c.fixkosten)}</div>
+        </div>
+
+        <div class="section-title">📝 Anmerkung</div>
+        <div class="section-box">
+          <div class="field">
+            <input type="text" placeholder="z.B. Stadtfest Musterstadt, 15.06.2025 …"
+              value="${escHtml(s.anmerkung)}"
+              onchange="updateField(${s.id}, 'anmerkung', this.value)" style="width:100%" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ergebnis -->
+    <div class="result-panel">
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="label">Umsatz</div>
+          <div class="value orange">${fmt(c.umsatz)}</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Variable Kosten</div>
+          <div class="value red">${fmt(c.varKostenGesamt)}</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Fixkosten</div>
+          <div class="value red">${fmt(c.fixkosten)}</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Gesamtkosten</div>
+          <div class="value red">${fmt(c.gesamtkosten)}</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Gewinn / Verlust</div>
+          <div class="value ${c.gewinn >= 0 ? 'green' : 'red'}">${fmt(c.gewinn)}</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Gewinnmarge</div>
+          <div class="value ${c.marge >= 0 ? 'green' : 'red'}">${fmtN(c.marge, 1)} %</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Break-even (halbe Hähnchen)</div>
+          <div class="value orange">${c.breakevenHalb === Infinity ? '∞' : c.breakevenHalb} Stück</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Stundenlohn (bei Gewinn)</div>
+          <div class="value ${c.stundenlohn >= 0 ? 'green' : 'red'}">${fmt(c.stundenlohn)}/h</div>
+        </div>
+      </div>
+      <hr class="result-divider" />
+      <div style="font-size:0.78rem;opacity:0.55">
+        Deckungsbeitrag je halbes Hähnchen: ${fmt(c.deckungsbeitragProHalb)} &nbsp;|&nbsp;
+        Kosten je ganzem Hähnchen: ${fmt(c.gesamtkosten / (c.anzahlGanz || 1))}
+      </div>
+    </div>
+  </div>
+</div>`;
+}
+
+// ──────────────────────────────────────────────
+//  Summary
+// ──────────────────────────────────────────────
+function updateSummary() {
+  const totals = { umsatz: 0, varKosten: 0, fixkosten: 0, gesamt: 0, gewinn: 0, hahnchen: 0 };
+  stands.forEach(s => {
+    const c = calcStand(s);
+    totals.umsatz += c.umsatz;
+    totals.varKosten += c.varKostenGesamt;
+    totals.fixkosten += c.fixkosten;
+    totals.gesamt += c.gesamtkosten;
+    totals.gewinn += c.gewinn;
+    totals.hahnchen += c.anzahlHalb;
+  });
+  const marge = totals.umsatz > 0 ? (totals.gewinn / totals.umsatz) * 100 : 0;
+
+  // KPI grid
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi-card orange">
+      <div class="kpi-label">Gesamtumsatz</div>
+      <div class="kpi-value">${fmt(totals.umsatz)}</div>
+      <div class="kpi-sub">${totals.hahnchen} verkaufte halbe Hähnchen</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Gesamtkosten</div>
+      <div class="kpi-value">${fmt(totals.gesamt)}</div>
+      <div class="kpi-sub">Var: ${fmt(totals.varKosten)} | Fix: ${fmt(totals.fixkosten)}</div>
+    </div>
+    <div class="kpi-card ${totals.gewinn >= 0 ? 'green' : 'red'}">
+      <div class="kpi-label">Gesamtgewinn</div>
+      <div class="kpi-value">${fmt(totals.gewinn)}</div>
+      <div class="kpi-sub">Gewinnmarge: ${fmtN(marge, 1)} %</div>
+      <div class="margin-bar-wrap">
+        <div class="margin-bar">
+          <div class="margin-bar-fill ${marge >= 0 ? 'bar-green' : 'bar-red'}"
+            style="width:${Math.min(Math.abs(marge), 100)}%"></div>
+        </div>
+      </div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Anzahl Stände</div>
+      <div class="kpi-value">${stands.length}</div>
+      <div class="kpi-sub">${totals.hahnchen / (stands.length || 1) | 0} Ø halbe Hähnchen/Stand</div>
+    </div>
+  `;
+
+  // Breakeven für alle Stände zusammen
+  let beLines = stands.map(s => {
+    const c = calcStand(s);
+    return `<div class="be-item"><div class="be-label">${escHtml(s.name)}</div><div class="be-value">${c.breakevenHalb === Infinity ? '∞' : c.breakevenHalb} Stück</div></div>`;
+  }).join('');
+  document.getElementById('be-card').innerHTML = `
+    <h3>⚖️ Break-even Analyse (Mindestabsatz halbierter Hähnchen)</h3>
+    <div class="be-grid">${beLines || '<div style="opacity:.6">Keine Stände vorhanden</div>'}</div>
+  `;
+
+  // Table
+  const tbody = document.getElementById('summary-table-body');
+  const tfoot = document.getElementById('summary-table-foot');
+  tbody.innerHTML = stands.map(s => {
+    const c = calcStand(s);
+    const cls = c.gewinn >= 0 ? 'positive' : 'negative';
+    return `<tr>
+      <td class="bold">${escHtml(s.name)}${s.anmerkung ? `<br><small style="font-weight:400;color:var(--text-muted)">${escHtml(s.anmerkung)}</small>` : ''}</td>
+      <td class="right">${c.anzahlHalb}</td>
+      <td class="right">${fmt(c.umsatz)}</td>
+      <td class="right">${fmt(c.varKostenGesamt)}</td>
+      <td class="right">${fmt(c.fixkosten)}</td>
+      <td class="right">${fmt(c.gesamtkosten)}</td>
+      <td class="right ${cls}">${fmt(c.gewinn)}</td>
+      <td class="right ${cls}">${fmtN(c.marge, 1)} %</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px">Keine Stände angelegt</td></tr>';
+
+  tfoot.innerHTML = stands.length ? `<tr>
+    <td>Gesamt (${stands.length} Stände)</td>
+    <td class="right">${totals.hahnchen}</td>
+    <td class="right">${fmt(totals.umsatz)}</td>
+    <td class="right">${fmt(totals.varKosten)}</td>
+    <td class="right">${fmt(totals.fixkosten)}</td>
+    <td class="right">${fmt(totals.gesamt)}</td>
+    <td class="right ${totals.gewinn >= 0 ? 'positive' : 'negative'}">${fmt(totals.gewinn)}</td>
+    <td class="right ${marge >= 0 ? 'positive' : 'negative'}">${fmtN(marge, 1)} %</td>
+  </tr>` : '';
+}
+
+// ──────────────────────────────────────────────
+//  Actions
+// ──────────────────────────────────────────────
+function addStand() {
+  const s = defaultStand(nextId++);
+  stands.push(s);
+  renderAll();
+  showToast(`Stand "${s.name}" hinzugefügt`);
+  // Scroll to new stand
+  setTimeout(() => {
+    const el = document.getElementById(`stand-${s.id}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 50);
+}
+
+function removeStand(id) {
+  if (!confirm('Stand wirklich entfernen?')) return;
+  stands = stands.filter(s => s.id !== id);
+  const el = document.getElementById(`stand-${id}`);
+  if (el) el.remove();
+  renderAll();
+  showToast('Stand entfernt');
+}
+
+function toggleStand(id) {
+  const s = stands.find(s => s.id === id);
+  if (!s) return;
+  s.open = !s.open;
+  renderAll();
+}
+
+function updateField(id, field, value) {
+  const s = stands.find(s => s.id === id);
+  if (!s) return;
+  s[field] = value;
+  renderAll();
+}
+
+// ──────────────────────────────────────────────
+//  Tabs
+// ──────────────────────────────────────────────
+function showTab(tab) {
+  document.getElementById('section-stands').style.display = tab === 'stands' ? 'block' : 'none';
+  document.getElementById('section-summary').style.display = tab === 'summary' ? 'block' : 'none';
+  document.getElementById('tab-stands').classList.toggle('active', tab === 'stands');
+  document.getElementById('tab-summary').classList.toggle('active', tab === 'summary');
+  if (tab === 'summary') updateSummary();
+}
+
+// ──────────────────────────────────────────────
+//  Import / Export
+// ──────────────────────────────────────────────
+function exportJSON() {
+  const data = JSON.stringify({ stands, nextId }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'haehnchenwagen-kalkulation.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Daten exportiert');
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.stands && Array.isArray(data.stands)) {
+        stands = data.stands;
+        nextId = data.nextId || (Math.max(...stands.map(s => s.id), 0) + 1);
+        renderAll();
+        showToast(`${stands.length} Stand/Stände importiert`);
+      } else {
+        alert('Ungültiges Dateiformat');
+      }
+    } catch {
+      alert('Fehler beim Importieren der Datei');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ──────────────────────────────────────────────
+//  Toast
+// ──────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ──────────────────────────────────────────────
+//  Helpers
+// ──────────────────────────────────────────────
+function escHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// ──────────────────────────────────────────────
+//  Init
+// ──────────────────────────────────────────────
+addStand(); // Demo-Stand beim Start
+</script>
+</body>
+</html>
