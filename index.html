@@ -296,6 +296,19 @@
     .be-item .be-value { font-size: 1.3rem; font-weight: 800; color: #ffb74d; }
 
     .hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; font-style: italic; }
+
+    /* ── Wagen-Modus-Toggle ── */
+    .mode-toggle { display: flex; gap: 4px; margin-bottom: 12px; }
+    .mode-btn {
+      flex: 1; padding: 8px 6px; border-radius: var(--radius-sm);
+      font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      border: 1.5px solid var(--border); background: var(--surface);
+      color: var(--text-muted); text-align: center; transition: all 0.15s;
+    }
+    .mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .mode-btn:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+    .wagen-fields { }
+    .wagen-fields.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -385,6 +398,11 @@ function defaultStand(id) {
     verpackung: 0.15,
     // Energiekosten (pro Veranstaltung)
     holzkohleGas: 15,
+    // Wagen
+    wagenModus: 'kauf',       // 'kauf' | 'miete' | 'vorhanden'
+    wagenKaufpreis: 5000,
+    wagenNutzungsdauer: 50,   // Anzahl Veranstaltungen
+    wagenMietkosten: 100,
     // Fixkosten / Nebenkosten (pro Veranstaltung)
     standmiete: 50,
     genehmigung: 20,
@@ -418,8 +436,18 @@ function calcStand(s) {
 
   const varKostenGesamt = varKostenProHahnchen * anzahlGanz + parseFloat(s.holzkohleGas || 0);
 
+  // Wagenkosten pro Veranstaltung
+  let wagenkosten = 0;
+  if (s.wagenModus === 'kauf') {
+    const nd = parseFloat(s.wagenNutzungsdauer || 1) || 1;
+    wagenkosten = parseFloat(s.wagenKaufpreis || 0) / nd;
+  } else if (s.wagenModus === 'miete') {
+    wagenkosten = parseFloat(s.wagenMietkosten || 0);
+  }
+
   // Fixkosten / Nebenkosten
   const fixkosten =
+    wagenkosten +
     parseFloat(s.standmiete || 0) +
     parseFloat(s.genehmigung || 0) +
     parseFloat(s.transport || 0) +
@@ -445,7 +473,7 @@ function calcStand(s) {
     gewinn, marge, anzahlHalb, anzahlGanz,
     breakevenHalb, breakevenGanz,
     deckungsbeitragProHalb, stundenlohn,
-    varKostenProHahnchen,
+    varKostenProHahnchen, wagenkosten,
   };
 }
 
@@ -592,6 +620,52 @@ function buildStandHTML(s, idx) {
 
       <!-- Rechte Spalte -->
       <div>
+        <div class="section-title">🚐 Hähnchenwagen (Investition)</div>
+        <div class="section-box">
+          <div class="mode-toggle">
+            <div class="mode-btn ${s.wagenModus === 'kauf' ? 'active' : ''}"
+              onclick="updateField(${s.id}, 'wagenModus', 'kauf')">🛒 Kauf</div>
+            <div class="mode-btn ${s.wagenModus === 'miete' ? 'active' : ''}"
+              onclick="updateField(${s.id}, 'wagenModus', 'miete')">📋 Miete</div>
+            <div class="mode-btn ${s.wagenModus === 'vorhanden' ? 'active' : ''}"
+              onclick="updateField(${s.id}, 'wagenModus', 'vorhanden')">✅ Vorhanden</div>
+          </div>
+
+          <div class="wagen-fields ${s.wagenModus !== 'kauf' ? 'hidden' : ''}">
+            <div class="field">
+              <label>Kaufpreis des Wagens</label>
+              <div class="field-with-unit">
+                <input type="number" min="0" step="100" value="${s.wagenKaufpreis}"
+                  onchange="updateField(${s.id}, 'wagenKaufpreis', +this.value)" />
+                <span class="unit-badge">€ einmalig</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>Erwartete Nutzungsdauer</label>
+              <div class="field-with-unit">
+                <input type="number" min="1" step="1" value="${s.wagenNutzungsdauer}"
+                  onchange="updateField(${s.id}, 'wagenNutzungsdauer', +this.value)" />
+                <span class="unit-badge">Veranstaltungen</span>
+              </div>
+            </div>
+            <div class="hint">Abschreibung: ${fmt(c.wagenkosten)} / Veranstaltung</div>
+          </div>
+
+          <div class="wagen-fields ${s.wagenModus !== 'miete' ? 'hidden' : ''}">
+            <div class="field">
+              <label>Mietkosten pro Veranstaltung</label>
+              <div class="field-with-unit">
+                <input type="number" min="0" step="10" value="${s.wagenMietkosten}"
+                  onchange="updateField(${s.id}, 'wagenMietkosten', +this.value)" />
+                <span class="unit-badge">€</span>
+              </div>
+            </div>
+          </div>
+
+          ${s.wagenModus === 'vorhanden' ? `<div class="hint" style="color:var(--green)">✅ Wagen bereits vorhanden – keine Kosten angesetzt.</div>` : ''}
+          ${s.wagenModus !== 'vorhanden' ? `<div class="hint">Wagenkosten diese Veranstaltung: <strong>${fmt(c.wagenkosten)}</strong></div>` : ''}
+        </div>
+
         <div class="section-title">🏢 Fixkosten / Nebenkosten</div>
         <div class="section-box">
           <div class="field">
