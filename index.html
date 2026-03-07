@@ -309,6 +309,36 @@
     .mode-btn:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
     .wagen-fields { }
     .wagen-fields.hidden { display: none; }
+
+    /* ── Range slider ── */
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      height: 6px; border-radius: 3px; background: var(--border);
+      outline: none; cursor: pointer; flex: 1;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px;
+      border-radius: 50%; background: var(--accent); cursor: pointer;
+      border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+    input[type="range"].green-range { background: linear-gradient(to right, var(--green) 0%, var(--green) var(--val, 100%), var(--border) var(--val, 100%)); }
+    input[type="range"].warn-range  { background: linear-gradient(to right, var(--orange) 0%, var(--orange) var(--val, 80%), var(--border) var(--val, 80%)); }
+
+    /* ── Pommes toggle ── */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink:0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-sw {
+      position: absolute; cursor: pointer; inset: 0;
+      background: var(--border); border-radius: 24px; transition: .2s;
+    }
+    .slider-sw:before {
+      content: ""; position: absolute;
+      width: 18px; height: 18px; left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%; transition: .2s;
+    }
+    .switch input:checked + .slider-sw { background: var(--accent); }
+    .switch input:checked + .slider-sw:before { transform: translateX(20px); }
   </style>
 </head>
 <body>
@@ -411,6 +441,14 @@ function defaultStand(id) {
     personal: 80,
     versicherung: 15,
     sonstigeFixkosten: 0,
+    // Verkaufsquote Hähnchen
+    verkaufsquote: 100,
+    // Pommes Schranke
+    pommesAktiv: false,
+    pommesPortionenProWagen: 100,
+    pommesEinkaufspreis: 0.50,
+    pommesVerkaufspreis: 3.00,
+    pommesVerkaufsquote: 90,
     // Anmerkung
     anmerkung: '',
     // Arbeitsstunden für Stundenlohnberechnung
@@ -425,17 +463,45 @@ function calcStand(s) {
   const nWagen = Math.max(1, parseInt(s.anzahlWagen) || 1);
   const anzahlGanzProWagen = parseFloat(s.anzahlHahnchen) || 0;
   const anzahlHalbProWagen = anzahlGanzProWagen * 2;
-  const verkaufspreisHalb = parseFloat(s.verkaufspreisHalb) || 0;
+  const verkaufspreisHalb  = parseFloat(s.verkaufspreisHalb) || 0;
 
-  // Variable Kosten je ganzem Hähnchen
-  const varKostenProHahnchen =
-    parseFloat(s.einkaufspreisHahnchen || 0) +
-    parseFloat(s.wuerzmittel || 0) +
-    parseFloat(s.verpackung || 0) * 2; // Verpackung je halbes Hähnchen → ×2
+  // Verkaufsquote Hähnchen
+  const vq = Math.min(100, Math.max(0, parseFloat(s.verkaufsquote) || 100)) / 100;
+  const verkaufteHalbProWagen     = anzahlHalbProWagen * vq;
+  const nichtVerkaufteHalbProWagen = anzahlHalbProWagen - verkaufteHalbProWagen;
 
-  const varKostenProWagen = varKostenProHahnchen * anzahlGanzProWagen + parseFloat(s.holzkohleGas || 0);
+  // Kostenkomponenten
+  const einkauf = parseFloat(s.einkaufspreisHahnchen || 0);
+  const wuerz   = parseFloat(s.wuerzmittel || 0);
+  const verp    = parseFloat(s.verpackung || 0);
+  const energie = parseFloat(s.holzkohleGas || 0);
 
-  // Wagenkosten pro Wagen pro Veranstaltung
+  // Variable Kosten Hähnchen: Einkauf+Würze für ALLE, Verpackung nur für VERKAUFTE
+  const haehnchenVarKostenProWagen =
+    (einkauf + wuerz) * anzahlGanzProWagen +
+    verp * verkaufteHalbProWagen +
+    energie;
+
+  // Verlust durch entsorgten Restbestand (Einkaufs- und Würzekosten der nicht verkauften Hälften)
+  const schwundverlustProWagen = nichtVerkaufteHalbProWagen * (einkauf + wuerz) / 2;
+
+  // Umsatz Hähnchen
+  const haehnchenUmsatzProWagen = verkaufteHalbProWagen * verkaufspreisHalb;
+
+  // Pommes Schranke
+  const pommesAktiv   = !!s.pommesAktiv;
+  const pomPort       = pommesAktiv ? (parseFloat(s.pommesPortionenProWagen) || 0) : 0;
+  const pomVQ         = Math.min(100, Math.max(0, parseFloat(s.pommesVerkaufsquote) || 100)) / 100;
+  const pomVerkauft   = pomPort * pomVQ;
+  const pomUmsatz     = pomVerkauft * (parseFloat(s.pommesVerkaufspreis) || 0);
+  const pomKosten     = pomPort * (parseFloat(s.pommesEinkaufspreis) || 0);
+  const pomSchwund    = (pomPort - pomVerkauft) * (parseFloat(s.pommesEinkaufspreis) || 0);
+
+  // Zusammenführung pro Wagen
+  const varKostenProWagen  = haehnchenVarKostenProWagen + pomKosten;
+  const umsatzProWagen     = haehnchenUmsatzProWagen + pomUmsatz;
+
+  // Wagenkosten
   let wagenkostenProWagen = 0;
   if (s.wagenModus === 'kauf') {
     const nd = parseFloat(s.wagenNutzungsdauer || 1) || 1;
@@ -454,41 +520,53 @@ function calcStand(s) {
     parseFloat(s.versicherung || 0) +
     parseFloat(s.sonstigeFixkosten || 0);
 
-  // Breakeven pro Wagen (unabhängig von Anzahl)
-  const deckungsbeitragProHalb = verkaufspreisHalb - (varKostenProHahnchen / 2);
-  const breakevenHalb = deckungsbeitragProHalb > 0 ? Math.ceil(fixkostenProWagen / deckungsbeitragProHalb) : Infinity;
-  const breakevenGanz = Math.ceil(breakevenHalb / 2);
+  // Break-even (halbe Hähnchen die verkauft werden müssen, bei gegebener Verkaufsquote)
+  // Für jede verkaufte Hälfte muss 1/(2*vq) ganze Hähnchen gekauft werden
+  const dbProVerkauftHalb = vq > 0
+    ? verkaufspreisHalb - verp - (einkauf + wuerz) / (2 * vq)
+    : 0;
+  const breakevenHalb = dbProVerkauftHalb > 0
+    ? Math.ceil(fixkostenProWagen / dbProVerkauftHalb)
+    : Infinity;
+  // Daraus: wie viele ganze Hähnchen müssen eingekauft werden?
+  const breakevenGanz = (breakevenHalb !== Infinity && vq > 0)
+    ? Math.ceil(breakevenHalb / (2 * vq))
+    : Infinity;
 
-  // Gesamtwerte (alle Wagen zusammen)
-  const anzahlHalb    = anzahlHalbProWagen * nWagen;
-  const anzahlGanz    = anzahlGanzProWagen * nWagen;
-  const umsatz        = anzahlHalb * verkaufspreisHalb;
+  // Gesamtwerte (alle Wagen)
+  const anzahlHalb      = anzahlHalbProWagen * nWagen;
+  const anzahlGanz      = anzahlGanzProWagen * nWagen;
+  const umsatz          = umsatzProWagen * nWagen;
   const varKostenGesamt = varKostenProWagen * nWagen;
-  const fixkosten     = fixkostenProWagen * nWagen;
-  const gesamtkosten  = varKostenGesamt + fixkosten;
-  const gewinn        = umsatz - gesamtkosten;
-  const marge         = umsatz > 0 ? (gewinn / umsatz) * 100 : 0;
+  const fixkosten       = fixkostenProWagen * nWagen;
+  const gesamtkosten    = varKostenGesamt + fixkosten;
+  const gewinn          = umsatz - gesamtkosten;
+  const marge           = umsatz > 0 ? (gewinn / umsatz) * 100 : 0;
 
-  // Pro-Wagen-Werte für Anzeige
-  const umsatzProWagen     = anzahlHalbProWagen * verkaufspreisHalb;
   const gesamtkostenProWagen = varKostenProWagen + fixkostenProWagen;
-  const gewinnProWagen     = umsatzProWagen - gesamtkostenProWagen;
+  const gewinnProWagen       = umsatzProWagen - gesamtkostenProWagen;
 
-  // Stundenlohn (Gesamt-Gewinn / Stunden eines Wagens × Anzahl Wagen)
-  const stunden = (parseFloat(s.arbeitsstunden || 1) || 1) * nWagen;
+  const stunden     = (parseFloat(s.arbeitsstunden || 1) || 1) * nWagen;
   const stundenlohn = gewinn / stunden;
+
+  // Legacy – für Hint-Anzeige "Kosten je Hähnchen"
+  const varKostenProHahnchen = einkauf + wuerz + verp * 2;
 
   return {
     nWagen,
     umsatz, varKostenGesamt, fixkosten, gesamtkosten,
     gewinn, marge, anzahlHalb, anzahlGanz,
-    breakevenHalb, breakevenGanz,
-    deckungsbeitragProHalb, stundenlohn,
-    varKostenProHahnchen, wagenkostenProWagen,
+    breakevenHalb, breakevenGanz, dbProVerkauftHalb,
+    stundenlohn, varKostenProHahnchen, wagenkostenProWagen,
     // Pro-Wagen
     umsatzProWagen, varKostenProWagen, fixkostenProWagen,
     gesamtkostenProWagen, gewinnProWagen,
     anzahlHalbProWagen, anzahlGanzProWagen,
+    // Verkaufsquote / Schwund
+    vq, verkaufteHalbProWagen, nichtVerkaufteHalbProWagen,
+    schwundverlustProWagen, haehnchenUmsatzProWagen,
+    // Pommes
+    pommesAktiv, pomPort, pomVerkauft, pomUmsatz, pomKosten, pomSchwund, pomVQ,
   };
 }
 
@@ -602,6 +680,26 @@ function buildStandHTML(s, idx) {
               <span class="unit-badge">Std.</span>
             </div>
           </div>
+          <div class="field">
+            <label>Verkaufsquote Hähnchen <span style="font-weight:400">(Anteil der tatsächlich verkauften Hähnchen)</span></label>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+              <input type="range" min="0" max="100" step="1" value="${s.verkaufsquote}"
+                class="${s.verkaufsquote >= 80 ? 'green-range' : 'warn-range'}"
+                style="--val:${s.verkaufsquote}%"
+                oninput="updateField(${s.id}, 'verkaufsquote', +this.value)" />
+              <div class="field-with-unit" style="width:90px;flex-shrink:0">
+                <input type="number" min="0" max="100" step="1" value="${s.verkaufsquote}"
+                  onchange="updateField(${s.id}, 'verkaufsquote', Math.min(100,Math.max(0,+this.value)))" />
+                <span class="unit-badge">%</span>
+              </div>
+            </div>
+            ${c.vq < 1 ? `
+            <div class="hint" style="color:${c.vq >= 0.8 ? 'var(--orange)' : 'var(--accent)'}">
+              ✅ Verkauft: ${Math.round(c.verkaufteHalbProWagen)} halbe &nbsp;|&nbsp;
+              🗑 Entsorgt: ${Math.round(c.nichtVerkaufteHalbProWagen)} halbe &nbsp;|&nbsp;
+              Schwundverlust: <strong>${fmt(c.schwundverlustProWagen)}</strong>/Wagen
+            </div>` : `<div class="hint" style="color:var(--green)">✅ 100 % – kein Schwund</div>`}
+          </div>
         </div>
 
         <div class="section-title">🔥 Variable Kosten (je Hähnchen)</div>
@@ -639,6 +737,66 @@ function buildStandHTML(s, idx) {
             </div>
           </div>
           <div class="hint">Var. Kosten je Wagen: ${fmt(c.varKostenProWagen)}${c.nWagen > 1 ? ` | gesamt (${c.nWagen} Wagen): ${fmt(c.varKostenGesamt)}` : ''} | je Hähnchen: ${fmt(c.varKostenProHahnchen + (parseFloat(s.holzkohleGas) / (s.anzahlHahnchen || 1)))}</div>
+        </div>
+
+        <div class="section-title">🍟 Pommes Schranke</div>
+        <div class="section-box">
+          <div class="toggle-row">
+            <span style="font-size:0.88rem;font-weight:600">Pommes aktivieren</span>
+            <label class="switch">
+              <input type="checkbox" ${s.pommesAktiv ? 'checked' : ''}
+                onchange="updateField(${s.id}, 'pommesAktiv', this.checked)" />
+              <span class="slider-sw"></span>
+            </label>
+          </div>
+          <div class="${s.pommesAktiv ? '' : 'hidden'}">
+            <div class="field">
+              <label>Portionen je Wagen</label>
+              <div class="field-with-unit">
+                <input type="number" min="0" step="10" value="${s.pommesPortionenProWagen}"
+                  onchange="updateField(${s.id}, 'pommesPortionenProWagen', +this.value)" />
+                <span class="unit-badge">Port.</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>Einkaufspreis pro Portion</label>
+              <div class="field-with-unit">
+                <input type="number" min="0" step="0.05" value="${s.pommesEinkaufspreis}"
+                  onchange="updateField(${s.id}, 'pommesEinkaufspreis', +this.value)" />
+                <span class="unit-badge">€/Port.</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>Verkaufspreis pro Portion</label>
+              <div class="field-with-unit">
+                <input type="number" min="0" step="0.10" value="${s.pommesVerkaufspreis}"
+                  onchange="updateField(${s.id}, 'pommesVerkaufspreis', +this.value)" />
+                <span class="unit-badge">€/Port.</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>Verkaufsquote Pommes</label>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                <input type="range" min="0" max="100" step="1" value="${s.pommesVerkaufsquote}"
+                  class="${s.pommesVerkaufsquote >= 80 ? 'green-range' : 'warn-range'}"
+                  style="--val:${s.pommesVerkaufsquote}%"
+                  oninput="updateField(${s.id}, 'pommesVerkaufsquote', +this.value)" />
+                <div class="field-with-unit" style="width:90px;flex-shrink:0">
+                  <input type="number" min="0" max="100" step="1" value="${s.pommesVerkaufsquote}"
+                    onchange="updateField(${s.id}, 'pommesVerkaufsquote', Math.min(100,Math.max(0,+this.value)))" />
+                  <span class="unit-badge">%</span>
+                </div>
+              </div>
+            </div>
+            <div class="hint">
+              Verkauft: ${Math.round(c.pomVerkauft)} Port. &nbsp;|&nbsp;
+              Umsatz: <strong>${fmt(c.pomUmsatz)}</strong> &nbsp;|&nbsp;
+              Kosten: ${fmt(c.pomKosten)} &nbsp;|&nbsp;
+              Schwund: ${fmt(c.pomSchwund)}/Wagen &nbsp;|&nbsp;
+              Pommes-Gewinn: <strong style="color:${c.pomUmsatz - c.pomKosten >= 0 ? 'var(--green)' : 'var(--accent)'}">${fmt(c.pomUmsatz - c.pomKosten)}</strong>
+            </div>
+          </div>
+          ${!s.pommesAktiv ? `<div class="hint">Pommes deaktiviert – nicht in Berechnung enthalten.</div>` : ''}
         </div>
       </div>
 
@@ -820,9 +978,11 @@ function buildStandHTML(s, idx) {
       </div>` : ''}
 
       <hr class="result-divider" />
-      <div style="font-size:0.78rem;opacity:0.55">
-        Deckungsbeitrag je halbes Hähnchen: ${fmt(c.deckungsbeitragProHalb)} &nbsp;|&nbsp;
-        Kosten je ganzem Hähnchen: ${fmt((c.varKostenProWagen + c.fixkostenProWagen) / (c.anzahlGanzProWagen || 1))}
+      <div style="font-size:0.78rem;opacity:0.55;display:flex;flex-wrap:wrap;gap:12px;">
+        <span>DB je verk. halbes Hähnchen: ${fmt(c.dbProVerkauftHalb)}</span>
+        <span>Kosten je Hähnchen (eingek.): ${fmt((c.varKostenProWagen + c.fixkostenProWagen) / (c.anzahlGanzProWagen || 1))}</span>
+        ${c.vq < 1 ? `<span style="color:#ff7f72">🗑 Schwundverlust/Wagen: ${fmt(c.schwundverlustProWagen)}</span>` : ''}
+        ${c.pommesAktiv ? `<span style="color:#5dde8a">🍟 Pommes-Beitrag/Wagen: ${fmt(c.pomUmsatz - c.pomKosten)}</span>` : ''}
       </div>
     </div>
   </div>
