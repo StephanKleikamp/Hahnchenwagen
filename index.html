@@ -390,6 +390,7 @@ function defaultStand(id) {
     name: `Stand ${id}`,
     open: true,
     // Verkauf
+    anzahlWagen: 1,
     anzahlHahnchen: 100,
     verkaufspreisHalb: 6.5,
     // Variable Kosten (pro ganzem Hähnchen)
@@ -421,12 +422,10 @@ function defaultStand(id) {
 //  Calc
 // ──────────────────────────────────────────────
 function calcStand(s) {
-  const anzahlGanz = s.anzahlHahnchen; // ganze Hähnchen eingekauft
-  const anzahlHalb = anzahlGanz * 2;   // ergibt halbe Hähnchen zum Verkauf
+  const nWagen = Math.max(1, parseInt(s.anzahlWagen) || 1);
+  const anzahlGanzProWagen = parseFloat(s.anzahlHahnchen) || 0;
+  const anzahlHalbProWagen = anzahlGanzProWagen * 2;
   const verkaufspreisHalb = parseFloat(s.verkaufspreisHalb) || 0;
-
-  // Umsatz
-  const umsatz = anzahlHalb * verkaufspreisHalb;
 
   // Variable Kosten je ganzem Hähnchen
   const varKostenProHahnchen =
@@ -434,20 +433,20 @@ function calcStand(s) {
     parseFloat(s.wuerzmittel || 0) +
     parseFloat(s.verpackung || 0) * 2; // Verpackung je halbes Hähnchen → ×2
 
-  const varKostenGesamt = varKostenProHahnchen * anzahlGanz + parseFloat(s.holzkohleGas || 0);
+  const varKostenProWagen = varKostenProHahnchen * anzahlGanzProWagen + parseFloat(s.holzkohleGas || 0);
 
-  // Wagenkosten pro Veranstaltung
-  let wagenkosten = 0;
+  // Wagenkosten pro Wagen pro Veranstaltung
+  let wagenkostenProWagen = 0;
   if (s.wagenModus === 'kauf') {
     const nd = parseFloat(s.wagenNutzungsdauer || 1) || 1;
-    wagenkosten = parseFloat(s.wagenKaufpreis || 0) / nd;
+    wagenkostenProWagen = parseFloat(s.wagenKaufpreis || 0) / nd;
   } else if (s.wagenModus === 'miete') {
-    wagenkosten = parseFloat(s.wagenMietkosten || 0);
+    wagenkostenProWagen = parseFloat(s.wagenMietkosten || 0);
   }
 
-  // Fixkosten / Nebenkosten
-  const fixkosten =
-    wagenkosten +
+  // Fixkosten pro Wagen
+  const fixkostenProWagen =
+    wagenkostenProWagen +
     parseFloat(s.standmiete || 0) +
     parseFloat(s.genehmigung || 0) +
     parseFloat(s.transport || 0) +
@@ -455,25 +454,41 @@ function calcStand(s) {
     parseFloat(s.versicherung || 0) +
     parseFloat(s.sonstigeFixkosten || 0);
 
-  const gesamtkosten = varKostenGesamt + fixkosten;
-  const gewinn = umsatz - gesamtkosten;
-  const marge = umsatz > 0 ? (gewinn / umsatz) * 100 : 0;
-
-  // Breakeven (halbe Hähnchen)
+  // Breakeven pro Wagen (unabhängig von Anzahl)
   const deckungsbeitragProHalb = verkaufspreisHalb - (varKostenProHahnchen / 2);
-  const breakevenHalb = deckungsbeitragProHalb > 0 ? Math.ceil(fixkosten / deckungsbeitragProHalb) : Infinity;
+  const breakevenHalb = deckungsbeitragProHalb > 0 ? Math.ceil(fixkostenProWagen / deckungsbeitragProHalb) : Infinity;
   const breakevenGanz = Math.ceil(breakevenHalb / 2);
 
-  // Stundenlohn bei Gewinn
-  const stunden = parseFloat(s.arbeitsstunden || 1) || 1;
+  // Gesamtwerte (alle Wagen zusammen)
+  const anzahlHalb    = anzahlHalbProWagen * nWagen;
+  const anzahlGanz    = anzahlGanzProWagen * nWagen;
+  const umsatz        = anzahlHalb * verkaufspreisHalb;
+  const varKostenGesamt = varKostenProWagen * nWagen;
+  const fixkosten     = fixkostenProWagen * nWagen;
+  const gesamtkosten  = varKostenGesamt + fixkosten;
+  const gewinn        = umsatz - gesamtkosten;
+  const marge         = umsatz > 0 ? (gewinn / umsatz) * 100 : 0;
+
+  // Pro-Wagen-Werte für Anzeige
+  const umsatzProWagen     = anzahlHalbProWagen * verkaufspreisHalb;
+  const gesamtkostenProWagen = varKostenProWagen + fixkostenProWagen;
+  const gewinnProWagen     = umsatzProWagen - gesamtkostenProWagen;
+
+  // Stundenlohn (Gesamt-Gewinn / Stunden eines Wagens × Anzahl Wagen)
+  const stunden = (parseFloat(s.arbeitsstunden || 1) || 1) * nWagen;
   const stundenlohn = gewinn / stunden;
 
   return {
+    nWagen,
     umsatz, varKostenGesamt, fixkosten, gesamtkosten,
     gewinn, marge, anzahlHalb, anzahlGanz,
     breakevenHalb, breakevenGanz,
     deckungsbeitragProHalb, stundenlohn,
-    varKostenProHahnchen, wagenkosten,
+    varKostenProHahnchen, wagenkostenProWagen,
+    // Pro-Wagen
+    umsatzProWagen, varKostenProWagen, fixkostenProWagen,
+    gesamtkostenProWagen, gewinnProWagen,
+    anzahlHalbProWagen, anzahlGanzProWagen,
   };
 }
 
@@ -537,6 +552,7 @@ function buildStandHTML(s, idx) {
     </div>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
       <div class="stand-summary-chips">
+        ${c.nWagen > 1 ? `<span class="chip chip-gray">🚐 ${c.nWagen} Wagen</span>` : ''}
         <span class="chip chip-gray">🍗 ${c.anzahlHalb} halbe</span>
         <span class="chip chip-orange">${fmt(c.umsatz)} Umsatz</span>
         <span class="chip ${c.gewinn >= 0 ? 'chip-green' : 'chip-red'}">${fmt(c.gewinn)} Gewinn</span>
@@ -555,11 +571,19 @@ function buildStandHTML(s, idx) {
         <div class="section-title">🛒 Verkauf</div>
         <div class="section-box">
           <div class="field">
-            <label>Anzahl eingekaufter ganzer Hähnchen</label>
+            <label>Anzahl Hähnchenwagen (gleiche Einstellungen)</label>
+            <div class="field-with-unit">
+              <input type="number" min="1" step="1" value="${s.anzahlWagen}"
+                onchange="updateField(${s.id}, 'anzahlWagen', Math.max(1,+this.value))" />
+              <span class="unit-badge">Wagen</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Anzahl eingekaufter ganzer Hähnchen <em style="font-weight:400">(je Wagen)</em></label>
             <div class="field-with-unit">
               <input type="number" min="0" value="${s.anzahlHahnchen}"
                 onchange="updateField(${s.id}, 'anzahlHahnchen', +this.value)" />
-              <span class="unit-badge">Stück → ${s.anzahlHahnchen * 2} halbe</span>
+              <span class="unit-badge">Stück → ${s.anzahlHahnchen * 2} halbe/Wagen</span>
             </div>
           </div>
           <div class="field">
@@ -614,7 +638,7 @@ function buildStandHTML(s, idx) {
               <span class="unit-badge">€ gesamt</span>
             </div>
           </div>
-          <div class="hint">Variable Kosten gesamt: ${fmt(c.varKostenGesamt)} | je ganzem Hähnchen: ${fmt(c.varKostenProHahnchen + (s.holzkohleGas / (s.anzahlHahnchen || 1)))}</div>
+          <div class="hint">Var. Kosten je Wagen: ${fmt(c.varKostenProWagen)}${c.nWagen > 1 ? ` | gesamt (${c.nWagen} Wagen): ${fmt(c.varKostenGesamt)}` : ''} | je Hähnchen: ${fmt(c.varKostenProHahnchen + (parseFloat(s.holzkohleGas) / (s.anzahlHahnchen || 1)))}</div>
         </div>
       </div>
 
@@ -648,7 +672,7 @@ function buildStandHTML(s, idx) {
                 <span class="unit-badge">Veranstaltungen</span>
               </div>
             </div>
-            <div class="hint">Abschreibung: ${fmt(c.wagenkosten)} / Veranstaltung</div>
+            <div class="hint">Abschreibung: ${fmt(c.wagenkostenProWagen)} / Wagen / Veranstaltung</div>
           </div>
 
           <div class="wagen-fields ${s.wagenModus !== 'miete' ? 'hidden' : ''}">
@@ -663,7 +687,7 @@ function buildStandHTML(s, idx) {
           </div>
 
           ${s.wagenModus === 'vorhanden' ? `<div class="hint" style="color:var(--green)">✅ Wagen bereits vorhanden – keine Kosten angesetzt.</div>` : ''}
-          ${s.wagenModus !== 'vorhanden' ? `<div class="hint">Wagenkosten diese Veranstaltung: <strong>${fmt(c.wagenkosten)}</strong></div>` : ''}
+          ${s.wagenModus !== 'vorhanden' ? `<div class="hint">Wagenkosten je Wagen: <strong>${fmt(c.wagenkostenProWagen)}</strong>${c.nWagen > 1 ? ` | alle ${c.nWagen} Wagen: <strong>${fmt(c.wagenkostenProWagen * c.nWagen)}</strong>` : ''}</div>` : ''}
         </div>
 
         <div class="section-title">🏢 Fixkosten / Nebenkosten</div>
@@ -716,7 +740,7 @@ function buildStandHTML(s, idx) {
               <span class="unit-badge">€</span>
             </div>
           </div>
-          <div class="hint">Fixkosten gesamt: ${fmt(c.fixkosten)}</div>
+          <div class="hint">Fixkosten je Wagen: ${fmt(c.fixkostenProWagen)}${c.nWagen > 1 ? ` | gesamt (${c.nWagen} Wagen): ${fmt(c.fixkosten)}` : ''}</div>
         </div>
 
         <div class="section-title">📝 Anmerkung</div>
@@ -732,6 +756,10 @@ function buildStandHTML(s, idx) {
 
     <!-- Ergebnis -->
     <div class="result-panel">
+      ${c.nWagen > 1 ? `
+      <div style="font-size:0.75rem;opacity:0.5;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">
+        Gesamt – alle ${c.nWagen} Wagen
+      </div>` : ''}
       <div class="result-grid">
         <div class="result-item">
           <div class="label">Umsatz</div>
@@ -758,18 +786,43 @@ function buildStandHTML(s, idx) {
           <div class="value ${c.marge >= 0 ? 'green' : 'red'}">${fmtN(c.marge, 1)} %</div>
         </div>
         <div class="result-item">
-          <div class="label">Break-even (halbe Hähnchen)</div>
+          <div class="label">Break-even je Wagen</div>
           <div class="value orange">${c.breakevenHalb === Infinity ? '∞' : c.breakevenHalb} Stück</div>
         </div>
         <div class="result-item">
-          <div class="label">Stundenlohn (bei Gewinn)</div>
+          <div class="label">Stundenlohn (ges.)</div>
           <div class="value ${c.stundenlohn >= 0 ? 'green' : 'red'}">${fmt(c.stundenlohn)}/h</div>
         </div>
       </div>
+
+      ${c.nWagen > 1 ? `
+      <hr class="result-divider" />
+      <div style="font-size:0.75rem;opacity:0.5;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">
+        Pro Wagen
+      </div>
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="label">Umsatz / Wagen</div>
+          <div class="value orange">${fmt(c.umsatzProWagen)}</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Var. Kosten / Wagen</div>
+          <div class="value red">${fmt(c.varKostenProWagen)}</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Fixkosten / Wagen</div>
+          <div class="value red">${fmt(c.fixkostenProWagen)}</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Gewinn / Wagen</div>
+          <div class="value ${c.gewinnProWagen >= 0 ? 'green' : 'red'}">${fmt(c.gewinnProWagen)}</div>
+        </div>
+      </div>` : ''}
+
       <hr class="result-divider" />
       <div style="font-size:0.78rem;opacity:0.55">
         Deckungsbeitrag je halbes Hähnchen: ${fmt(c.deckungsbeitragProHalb)} &nbsp;|&nbsp;
-        Kosten je ganzem Hähnchen: ${fmt(c.gesamtkosten / (c.anzahlGanz || 1))}
+        Kosten je ganzem Hähnchen: ${fmt((c.varKostenProWagen + c.fixkostenProWagen) / (c.anzahlGanzProWagen || 1))}
       </div>
     </div>
   </div>
