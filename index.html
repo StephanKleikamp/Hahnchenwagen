@@ -616,7 +616,6 @@ function buildStandHTML(s, idx) {
   const c = calcStand(s);
   const openClass = s.open ? 'open' : '';
   const toggleChar = s.open ? '▲' : '▼';
-  const marginColor = c.marge >= 20 ? 'green' : c.marge >= 0 ? 'orange' : 'red';
 
   return `
 <div class="stand-card" id="stand-${s.id}">
@@ -944,8 +943,12 @@ function buildStandHTML(s, idx) {
           <div class="value ${c.marge >= 0 ? 'green' : 'red'}">${fmtN(c.marge, 1)} %</div>
         </div>
         <div class="result-item">
-          <div class="label">Break-even je Wagen</div>
-          <div class="value orange">${c.breakevenHalb === Infinity ? '∞' : c.breakevenHalb} Stück</div>
+          <div class="label">Break-even (zu verkaufen)</div>
+          <div class="value orange">${c.breakevenHalb === Infinity ? '∞' : c.breakevenHalb} halbe</div>
+        </div>
+        <div class="result-item">
+          <div class="label">Break-even (einzukaufen)</div>
+          <div class="value orange">${c.breakevenGanz === Infinity ? '∞' : c.breakevenGanz} ganze</div>
         </div>
         <div class="result-item">
           <div class="label">Stundenlohn (ges.)</div>
